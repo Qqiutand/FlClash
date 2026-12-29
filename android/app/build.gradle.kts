@@ -13,7 +13,13 @@ val localProperties = Properties().apply {
     }
 }
 
-val releaseStoreFile = file("keystore.jks")
+val signingStoreFilePath = localProperties.getProperty("storeFile")
+val releaseStoreFile = if (signingStoreFilePath != null) {
+    val candidate = file(signingStoreFilePath)
+    if (candidate.exists()) candidate else rootProject.file(signingStoreFilePath)
+} else {
+    file("keystore.jks")
+}
 val releaseStorePassword = localProperties.getProperty("storePassword")
 val releaseKeyAlias = localProperties.getProperty("keyAlias")
 val releaseKeyPassword = localProperties.getProperty("keyPassword")
@@ -33,7 +39,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.follow.clash"
+        applicationId = "com.follow.clash.ext"
         minSdk = flutter.minSdkVersion
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode
@@ -70,7 +76,6 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             } else {
                 signingConfig = signingConfigs.getByName("debug")
-                applicationIdSuffix = ".dev"
             }
 
             proguardFiles(
