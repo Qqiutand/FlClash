@@ -4936,6 +4936,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetRouting => 'ルーティング';
 
   @override
+  String get autoBypassPhysicalSubnet => '競合するローカルサブネットを自動でバイパス';
+
+  @override
+  String get autoBypassPhysicalSubnetNote =>
+      'Tailscale またはプライベートルートのバイパスが有効な場合、既定のプライベートルートに含まれない物理ネットワークのサブネットを VPN ルートから除外します。';
+
+  @override
+  String autoBypassPhysicalSubnetActive(Object subnets) {
+    return '現在のバイパス対象：$subnets';
+  }
+
+  @override
+  String get excludedRoutes => '除外サブネット';
+
+  @override
+  String excludedRoutesSummary(num count) {
+    return '$count 件のサブネット';
+  }
+
+  @override
+  String get excludedRoutesInvalid =>
+      '有効な CIDR 範囲をカンマ、スペース、または改行で区切って入力してください。';
+
+  @override
   String get tailnetInboundPorts => '着信ポート';
 
   @override

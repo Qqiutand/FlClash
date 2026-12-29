@@ -1,10 +1,13 @@
 package com.follow.clash.service.models
 
 import com.follow.clash.common.AccessControlMode
+import com.follow.clash.service.linkAddressesToCidrs
+import com.follow.clash.service.physicalSubnetsOf
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import java.io.File
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.Inet6Address
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -225,3 +228,39 @@ class TunAddressesTest {
         }
     }
 }
+
+class PhysicalSubnetCidrTest {
+    private fun ip(value: String): InetAddress = InetAddress.getByName(value)
+
+    @Test
+    fun normalizesCgnatLinkAddressToNetworkPrefix() {
+        val subnets = linkAddressesToCidrs(
+            listOf(ip("100.65.56.31") to 18, ip("192.168.8.24") to 24),
+        )
+        assertEquals(listOf("100.65.0.0/18", "192.168.8.0/24"), subnets)
+    }
+
+    @Test
+    fun dropsLoopbackLinkLocalAndInvalidPrefixes() {
+        val subnets = linkAddressesToCidrs(
+            listOf<Pair<InetAddress, Int>>(
+                ip("127.0.0.1") to 8,
+                ip("169.254.10.2") to 16,
+                ip("fe80::1") to 64,
+                ip("224.0.0.1") to 4,
+                ip("10.1.2.3") to 33,
+                ip("10.1.2.3") to 0,
+            ),
+        )
+        assertEquals(emptyList<String>(), subnets)
+    }
+
+    @Test
+    fun deduplicatesOverlappingPhysicalInterfacesAndSupportsIpv6Ula() {
+        val subnets = physicalSubnetsOf(
+            listOf("100.65.56.31/18", "100.65.0.0/18", "fd00::abcd/64", "invalid/24"),
+        )
+        assertEquals(listOf("100.65.0.0/18", "fd00::/64"), subnets)
+    }
+}
+

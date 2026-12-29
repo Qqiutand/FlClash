@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -159,6 +160,16 @@ private class FakeService : ManagedService, RunResources {
         beforeStart?.invoke()
         check(!failStart) { "The service refused to start" }
         runs.start(run, options, admitted)
+    }
+
+    var optionUpdates = 0
+    var failOptionUpdate = false
+
+    override fun updateOptions(run: RunId, options: VpnOptions): Boolean {
+        if (failOptionUpdate || !runs.holds(run)) return false
+        optionUpdates++
+        lastOptions = options
+        return true
     }
 
     override fun holds(run: RunId): Boolean = runs.holds(run)
@@ -555,6 +566,39 @@ class ServiceStateMachineTest {
         machine.sync(configuredState())
 
         assertEquals(listOf(true, false), host.mitm)
+    }
+
+    @Test
+    fun `a route-only sync hot-updates the running tunnel without restarting it`() = runTest {
+        val host = FakeHost(this)
+        val machine = host.machine
+        machine.sync(configuredState())
+        machine.startAsFlutter().await()
+        val initialRun = requireNotNull(machine.runtime).run
+
+        val routes = listOf("0.0.0.0/5", "8.0.0.0/7")
+        machine.sync(configuredState().copy(vpnOptions = vpnOptions().copy(routeAddress = routes)))
+        advanceUntilIdle()
+
+        assertEquals(1, host.service.starts)
+        assertEquals(0, host.service.stops)
+        assertEquals(1, host.service.optionUpdates)
+        assertEquals(routes, machine.runtime?.options?.routeAddress)
+        assertEquals(initialRun, machine.runtime?.run)
+    }
+
+    @Test
+    fun `an MTU change is not hot-applied as a route update`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        machine.sync(configuredState())
+        machine.startAsFlutter().await()
+
+        machine.sync(configuredState().copy(vpnOptions = vpnOptions().copy(mtu = 1400)))
+        advanceUntilIdle()
+
+        assertEquals(0, host.service.optionUpdates)
+        assertEquals(vpnOptions().mtu, machine.runtime?.options?.mtu)
     }
 
     @Test

@@ -154,6 +154,8 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             override fun detach() {
                 Core.stopTun()
             }
+
+            override fun superseded() {}
         }
     }
 
@@ -188,6 +190,9 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         runs.start(run, options, admitted)
 
     override fun holds(run: RunId): Boolean = runs.holds(run)
+
+    override fun updateOptions(run: RunId, options: VpnOptions): Boolean =
+        runs.update(options)
 
     override fun stop() {
         try {

@@ -9,6 +9,7 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/providers/tailnet.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -185,6 +186,53 @@ void main() {
       await drainTimers(tester);
     });
   }
+
+  test(
+    'tailnet route exclusion settings update vpn routes without affecting node settings',
+    () async {
+      const tailscale = Tailscale(
+        enable: true,
+        autoBypassPhysicalSubnet: false,
+        excludedRoutes: ['100.64.0.0/15'],
+      );
+      container.read(tailscaleSettingProvider.notifier).value = tailscale;
+      final updated = await container.read(vpnOptionsProvider.future);
+      expect(updated.routeAddress, isNot(contains('0.0.0.0/0')));
+      final original = tailscale.nodeSettings;
+      expect(
+        tailscale.copyWith(excludedRoutes: const []).nodeSettings,
+        original,
+      );
+    },
+  );
+
+  testWidgets('a Tailscale exclusion route update does not ask for a restart', (
+    tester,
+  ) async {
+    container.read(tailscaleSettingProvider.notifier).value = const Tailscale(
+      enable: true,
+      autoBypassPhysicalSubnet: false,
+      excludedRoutes: ['100.64.0.0/15'],
+    );
+    await pumpVpnManager(tester);
+    await tester.pump();
+    final options = await tester.runAsync(
+      () => container.read(vpnOptionsProvider.future),
+    );
+    startService(options);
+    await settle(tester);
+
+    container
+        .read(tailscaleSettingProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            excludedRoutes: const ['100.64.0.0/15', '10.20.0.0/16'],
+          ),
+        );
+    await settle(tester);
+    expect(tip(), findsNothing);
+    await drainTimers(tester);
+  });
 
   testWidgets('no tip while no service is running', (tester) async {
     await pumpVpnManager(tester);

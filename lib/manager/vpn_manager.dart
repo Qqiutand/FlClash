@@ -5,6 +5,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,10 +28,27 @@ final _vpnRestartTargetProvider = Provider.autoDispose<VpnRestartTarget?>((
   );
   final running = observed.actual?.options.effective;
   if (requested != null && running != null && running != requested) {
+    if (hotRouteOnlyChange(ref, running, requested)) return null;
     return (options: requested, id: id);
   }
   return null;
 });
+
+bool hotRouteOnlyChange(Ref ref, VpnOptions running, VpnOptions requested) {
+  if (running.copyWith(
+        routeAddress: requested.routeAddress,
+        bypassDomain: requested.bypassDomain,
+      ) !=
+      requested) {
+    return false;
+  }
+  final tailscale = ref.watch(tailscaleSettingProvider);
+  final bypassPrivateRoute = ref.watch(
+    networkSettingProvider.select((s) => s.bypassPrivateRoute),
+  );
+  return tailscale.excludedRoutes.isNotEmpty ||
+      tailscale.physicalBypassActive(bypassPrivateRoute: bypassPrivateRoute);
+}
 
 class VpnManager extends ConsumerStatefulWidget {
   final Widget child;

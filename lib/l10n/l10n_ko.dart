@@ -5021,6 +5021,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailnetRouting => '라우팅';
 
   @override
+  String get autoBypassPhysicalSubnet => '충돌하는 로컬 서브넷 자동 우회';
+
+  @override
+  String get autoBypassPhysicalSubnetNote =>
+      'Tailscale 또는 개인 경로 우회가 켜져 있을 때 기본 개인 대역에 포함되지 않는 물리 네트워크의 직접 연결 서브넷을 VPN 경로에서 제외합니다.';
+
+  @override
+  String autoBypassPhysicalSubnetActive(Object subnets) {
+    return '현재 우회 중: $subnets';
+  }
+
+  @override
+  String get excludedRoutes => '제외 서브넷';
+
+  @override
+  String excludedRoutesSummary(num count) {
+    return '$count개 서브넷';
+  }
+
+  @override
+  String get excludedRoutesInvalid => '쉼표, 공백 또는 줄바꿈으로 구분된 유효한 CIDR 범위를 입력하세요.';
+
+  @override
   String get tailnetInboundPorts => '인바운드 포트';
 
   @override

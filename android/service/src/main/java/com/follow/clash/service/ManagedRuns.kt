@@ -19,6 +19,9 @@ interface Tunnel {
     fun discard()
 
     fun detach()
+
+    /** The Core already closed this tunnel's descriptor during a replacement. */
+    fun superseded() {}
 }
 
 /** [end] invalidates the run at once, never waiting for a start in flight, and releases only what it took. */
@@ -61,6 +64,21 @@ class ManagedRuns(private val resources: RunResources) {
     }
 
     fun holds(id: RunId): Boolean = current.get()?.id == id
+
+    fun update(options: VpnOptions): Boolean = synchronized(lock) {
+        val run = current.get() ?: return false
+        val previous = run.tunnel ?: return false
+        val next = runCatching { resources.openTunnel(options) }.getOrNull() ?: return false
+        try {
+            next.attach()
+            run.tunnel = next
+            previous.superseded()
+            true
+        } catch (error: Exception) {
+            runCatching { next.superseded() }
+            false
+        }
+    }
 
     fun end(): RunId? {
         val run = current.getAndSet(null) ?: return null

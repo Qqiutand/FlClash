@@ -649,6 +649,8 @@ abstract class Tailscale with _$Tailscale {
     @Default('') String exitNode,
     @Default(false) bool exitNodeAllowLanAccess,
     @Default(TailscaleInbound()) TailscaleInbound inbound,
+    @Default(true) bool autoBypassPhysicalSubnet,
+    @Default(<String>[]) List<String> excludedRoutes,
   }) = _Tailscale;
 
   factory Tailscale.fromJson(Map<String, Object?> json) =>
@@ -666,6 +668,106 @@ extension TailscaleExt on Tailscale {
 
   TailscaleInbound openInbound({required bool developerBuild}) =>
       enable && !developerBuild ? inbound : const TailscaleInbound();
+
+  bool physicalBypassActive({required bool bypassPrivateRoute}) =>
+      autoBypassPhysicalSubnet && (enable || bypassPrivateRoute);
+
+  /// Physical prefixes outside [privateRouteAddress].
+  List<String> bypassedPhysicalSubnets(Iterable<String> physicalSubnets) {
+    final result = <String>{};
+    for (final subnet in physicalSubnets) {
+      final normalized = normalizeCidr(subnet);
+      if (normalized == null) continue;
+      if (privateRouteAddress.any(
+        (covered) => cidrCoversCidr(covered, normalized),
+      )) {
+        continue;
+      }
+      result.add(normalized);
+    }
+    return result.toList();
+  }
+
+  List<String> _proxyPatternsOfCidr(String cidr) {
+    final slash = cidr.indexOf('/');
+    if (slash < 0) return const [];
+    final address = cidr.substring(0, slash);
+    final bits = int.tryParse(cidr.substring(slash + 1)) ?? -1;
+    if (address.contains(':')) {
+      // ProxyInfo host matching only takes hostnames or IPv4 wildcard strings.
+      return const [];
+    }
+    final octets = address.split('.');
+    if (bits <= 0 || bits > 32) return const [];
+    if (bits <= 8) return ['${octets[0]}.*'];
+    if (bits <= 16) {
+      final mask = (0xFF00 >> (bits - 8)) & 0xFF;
+      final second = (int.parse(octets[1]) & mask);
+      return [
+        for (var b = second; b <= second + (255 - mask); b++)
+          '${octets[0]}.$b.*',
+      ];
+    }
+    if (bits <= 24) {
+      final mask = (0xFF00 >> (bits - 16)) & 0xFF;
+      final third = (int.parse(octets[2]) & mask);
+      return [
+        for (var c = third; c <= third + (255 - mask); c++)
+          '${octets[0]}.${octets[1]}.$c.*',
+      ];
+    }
+    if (bits == 32) return [address];
+    final hostBits = 32 - bits;
+    final count = 1 << hostBits;
+    final base =
+        (int.parse(octets[0]) << 24) |
+        (int.parse(octets[1]) << 16) |
+        (int.parse(octets[2]) << 8) |
+        int.parse(octets[3]);
+    String ipOf(int value) =>
+        '${value >> 24}.${(value >> 16) & 0xFF}.${(value >> 8) & 0xFF}.${value & 0xFF}';
+    return [for (var i = 0; i < count; i++) ipOf(base + i)];
+  }
+
+  List<String> routeExclusions({
+    required bool bypassPrivateRoute,
+    Iterable<String> physicalSubnets = const [],
+    Iterable<String> localPhysicalAddresses = const [],
+    Iterable<String> tailnetPeerAddresses = const [],
+  }) {
+    final physical =
+        physicalBypassActive(bypassPrivateRoute: bypassPrivateRoute)
+        ? bypassedPhysicalSubnets(physicalSubnets)
+        : const <String>[];
+    final manual = [for (final cidr in excludedRoutes) ?normalizeCidr(cidr)];
+    final excluded = <String>{...physical, ...manual}.toList();
+    if (physical.isEmpty || tailnetPeerAddresses.isEmpty) return excluded;
+    final locals = localPhysicalAddresses.toSet();
+    final protected = <String>{};
+    for (final peer in tailnetPeerAddresses) {
+      if (peer.isEmpty || locals.contains(peer)) continue;
+      final inside = physical.any((cidr) => cidrContainsAddress(cidr, peer));
+      if (inside) protected.add('$peer/${peer.contains(':') ? 128 : 32}');
+    }
+    if (protected.isEmpty) return excluded;
+    return subtractCidrs(excluded, protected);
+  }
+
+  /// `ProxyInfo` exclList patterns (IPv4 wildcards) for the bypassed prefixes.
+  List<String> proxyBypassPatterns({
+    required bool bypassPrivateRoute,
+    Iterable<String> physicalSubnets = const [],
+  }) {
+    final prefixes = <String>{
+      for (final cidr in excludedRoutes)
+        if (normalizeCidr(cidr) case final normalized?
+            when !normalized.endsWith('/0'))
+          normalized,
+      if (physicalBypassActive(bypassPrivateRoute: bypassPrivateRoute))
+        ...bypassedPhysicalSubnets(physicalSubnets),
+    };
+    return [for (final cidr in prefixes) ..._proxyPatternsOfCidr(cidr)];
+  }
 
   Future<Tailscale> withDefaultHostname(
     Future<String> Function() defaultHostname,

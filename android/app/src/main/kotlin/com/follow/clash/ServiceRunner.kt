@@ -89,6 +89,12 @@ internal class ServiceRunner(
         }.isSuccess
     }
 
+    fun updateOptions(run: RunId, options: VpnOptions): Boolean {
+        val owner = bound?.takeUnless { it.lost } ?: return false
+        val service = owner.binding?.connectedService() ?: return false
+        return runCatching { service.updateOptions(run, options) }.getOrDefault(false)
+    }
+
     fun holds(run: RunId): Boolean =
         bound?.takeUnless { it.lost }?.binding?.connectedService()?.holds(run) == true
 

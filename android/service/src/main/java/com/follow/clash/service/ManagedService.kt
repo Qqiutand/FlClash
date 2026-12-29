@@ -20,6 +20,12 @@ interface ManagedService {
     fun holds(run: RunId): Boolean
 
     fun stop()
+
+    /**
+     * Applies route and HTTP-proxy exclusion changes without ending the run.
+     * Returns false when the caller has to fall back to a full service restart.
+     */
+    fun updateOptions(run: RunId, options: VpnOptions): Boolean = false
 }
 
 internal fun Service.notifyVpnStartRequested() {

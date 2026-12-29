@@ -24,6 +24,7 @@ import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.getPackageIconPath
 import com.follow.clash.getPackageLabel
 import com.follow.clash.packages.PackageResolver
+import com.follow.clash.service.PhysicalSubnetTracker
 import com.follow.clash.showToast
 import com.google.gson.Gson
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -49,6 +50,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     private lateinit var channel: MethodChannel
 
     private var networkWatcher: DefaultNetworkWatcher? = null
+    private var physicalSubnetTracker: PhysicalSubnetTracker? = null
+
+    @Volatile
+    private var engineAttached = false
 
     private lateinit var flutterAssets: FlutterPlugin.FlutterAssets
 
@@ -156,6 +161,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(true)
             }
 
+            "getPhysicalSubnets" -> result.success(physicalSubnetTracker?.currentSubnets() ?: emptyList<String>())
             "getDeviceInfo" -> result.success(
                 mapOf("sdkInt" to Build.VERSION.SDK_INT, "isTelevision" to isTelevision),
             )
@@ -328,6 +334,22 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                     channel.invokeMethod("networkChanged", state)
                 }
             }
+        engineAttached = true
+        val physicalTracker = flutterPluginBinding.applicationContext
+            .getSystemService(ConnectivityManager::class.java)
+            ?.let { connectivity ->
+                PhysicalSubnetTracker(
+                    connectivity = connectivity,
+                    handler = mainHandler,
+                ) { subnets ->
+                    onMainThread {
+                        if (engineAttached) {
+                            runCatching { channel.invokeMethod("physicalSubnetsChanged", subnets) }
+                        }
+                    }
+                }.also { it.start() }
+            }
+        physicalSubnetTracker = physicalTracker
         installer.register(flutterPluginBinding.applicationContext)
     }
 
@@ -343,6 +365,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        engineAttached = false
+        physicalSubnetTracker?.stop()
+        physicalSubnetTracker = null
         networkWatcher?.stop()
         networkWatcher = null
         packageChangeContext?.unregisterReceiver(packageChangeReceiver)

@@ -5219,6 +5219,37 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tailnetRouting => 'Enrutamiento';
 
   @override
+  String get autoBypassPhysicalSubnet =>
+      'Omitir automáticamente subredes locales en conflicto';
+
+  @override
+  String get autoBypassPhysicalSubnetNote =>
+      'Excluye de las rutas VPN las subredes físicas directas que no están cubiertas por las rutas privadas predeterminadas cuando Tailscale o la omisión de rutas privadas está activo.';
+
+  @override
+  String autoBypassPhysicalSubnetActive(Object subnets) {
+    return 'Omitidas actualmente: $subnets';
+  }
+
+  @override
+  String get excludedRoutes => 'Subredes excluidas';
+
+  @override
+  String excludedRoutesSummary(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subredes',
+      one: '$count subred',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get excludedRoutesInvalid =>
+      'Introduce rangos CIDR válidos separados por comas, espacios o saltos de línea.';
+
+  @override
   String get tailnetInboundPorts => 'Puertos de entrada';
 
   @override

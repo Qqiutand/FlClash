@@ -4891,6 +4891,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailnetRouting => '路由';
 
   @override
+  String get autoBypassPhysicalSubnet => '自动绕过冲突的本地网段';
+
+  @override
+  String get autoBypassPhysicalSubnetNote =>
+      '开启 Tailscale 或绕过私有路由时，自动将物理网卡直连子网（如校园网 100.64.0.0/10 内未被默认私网覆盖的网段）排除在 VPN 路由之外。';
+
+  @override
+  String autoBypassPhysicalSubnetActive(Object subnets) {
+    return '当前已自动豁免：$subnets';
+  }
+
+  @override
+  String get excludedRoutes => '排除网段';
+
+  @override
+  String excludedRoutesSummary(num count) {
+    return '$count 个网段';
+  }
+
+  @override
+  String get excludedRoutesInvalid => '请输入有效的 CIDR 网段（可用换行、空格或中英文逗号分隔）。';
+
+  @override
   String get tailnetInboundPorts => '入站端口';
 
   @override

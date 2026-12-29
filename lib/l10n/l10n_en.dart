@@ -5167,6 +5167,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tailnetRouting => 'Routing';
 
   @override
+  String get autoBypassPhysicalSubnet =>
+      'Auto-bypass conflicting local subnets';
+
+  @override
+  String get autoBypassPhysicalSubnetNote =>
+      'Keeps directly connected networks (such as CGNAT Wi-Fi in 100.64.0.0/10) outside the VPN routes when Tailscale or private-route bypass is on.';
+
+  @override
+  String autoBypassPhysicalSubnetActive(Object subnets) {
+    return 'Currently bypassed: $subnets';
+  }
+
+  @override
+  String get excludedRoutes => 'Excluded subnets';
+
+  @override
+  String excludedRoutesSummary(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subnets',
+      one: '$count subnet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get excludedRoutesInvalid =>
+      'Enter valid CIDR ranges separated by commas, spaces, or new lines.';
+
+  @override
   String get tailnetInboundPorts => 'Inbound ports';
 
   @override

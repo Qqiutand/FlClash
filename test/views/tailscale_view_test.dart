@@ -147,7 +147,7 @@ void main() {
     final l = tester.element(find.byType(TailscaleView)).appLocalizations;
     expect(find.text(l.tailnetInboundPortsNote), findsOneWidget);
     expect(find.text('22'), findsOneWidget);
-    expect(find.text(l.none), findsOneWidget);
+    expect(find.text(l.none), findsWidgets);
 
     Future<void> submit(String row, String text) async {
       await tester.tap(find.text(row));
@@ -187,7 +187,7 @@ void main() {
     await submit('TCP', '');
     await submit('UDP', '');
     expect(saved(), const TailscaleInbound());
-    expect(find.text(l.none), findsNWidgets(2));
+    expect(find.text(l.none), findsNWidgets(3));
   });
 
   testWidgets('Tailscale upstream is disabled without a profile', (

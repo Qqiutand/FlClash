@@ -159,6 +159,8 @@ class TailscaleView extends StatelessWidget {
                 select: (s) => s.exitNodeAllowLanAccess,
                 update: (s, value) => s.copyWith(exitNodeAllowLanAccess: value),
               ),
+              const _AutoBypassPhysicalSubnetItem(),
+              const _ExcludedRoutesRow(),
             ],
           ),
           const _InboundPortsSection(),
@@ -482,6 +484,79 @@ class _AuthKeyItem extends ConsumerWidget {
         style: context.listValueStyle,
       ),
       onTap: () => unawaited(_edit(context, ref, authKey)),
+    );
+  }
+}
+
+class _AutoBypassPhysicalSubnetItem extends ConsumerWidget {
+  const _AutoBypassPhysicalSubnetItem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final enabled = ref.watch(
+      tailscaleSettingProvider.select((s) => s.autoBypassPhysicalSubnet),
+    );
+    final bypassPrivateRoute = ref.watch(
+      networkSettingProvider.select((s) => s.bypassPrivateRoute),
+    );
+    final tailscaleEnabled = ref.watch(
+      tailscaleSettingProvider.select((s) => s.enable),
+    );
+    final physical = ref.watch(physicalSubnetsProvider);
+    final active =
+        enabled &&
+        (tailscaleEnabled || bypassPrivateRoute) &&
+        physical.isNotEmpty;
+    final bypassed = const Tailscale()
+        .bypassedPhysicalSubnets(physical)
+        .join(', ');
+    final showBypassed = active && bypassed.isNotEmpty;
+    return ListItem.toggle(
+      title: Text(l.autoBypassPhysicalSubnet),
+      subtitle: showBypassed
+          ? Text(l.autoBypassPhysicalSubnetActive(bypassed))
+          : null,
+      value: enabled,
+      onChanged: (value) {
+        ref
+            .read(tailscaleSettingProvider.notifier)
+            .update((s) => s.copyWith(autoBypassPhysicalSubnet: value));
+      },
+    );
+  }
+}
+
+class _ExcludedRoutesRow extends ConsumerWidget {
+  const _ExcludedRoutesRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final routes = ref.watch(
+      tailscaleSettingProvider.select((s) => s.excludedRoutes),
+    );
+    final value = routes.join(', ');
+    final summary = switch (routes.length) {
+      0 => l.none,
+      1 => routes.first,
+      final count => l.excludedRoutesSummary(count),
+    };
+    return ListItem.input(
+      title: Text(l.excludedRoutes),
+      trailing: Text(summary, style: context.listValueStyle),
+      dialogTitle: l.excludedRoutes,
+      value: value,
+      hintText: l.excludedRoutesInvalid,
+      validator: (text) =>
+          parseCidrs(text ?? '') == null ? l.excludedRoutesInvalid : null,
+      onChanged: (input) {
+        final parsed = input == null ? const <String>[] : parseCidrs(input);
+        if (parsed == null || !context.mounted) return;
+        ref
+            .read(tailscaleSettingProvider.notifier)
+            .update((s) => s.copyWith(excludedRoutes: parsed));
+      },
     );
   }
 }

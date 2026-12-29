@@ -5169,6 +5169,38 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tailnetRouting => 'Маршрутизация';
 
   @override
+  String get autoBypassPhysicalSubnet =>
+      'Автоматически обходить конфликтующие локальные подсети';
+
+  @override
+  String get autoBypassPhysicalSubnetNote =>
+      'Исключает прямые подсети физического интерфейса, не охваченные приватными маршрутами по умолчанию, из маршрутов VPN, когда включён Tailscale или обход приватных маршрутов.';
+
+  @override
+  String autoBypassPhysicalSubnetActive(Object subnets) {
+    return 'Сейчас исключены: $subnets';
+  }
+
+  @override
+  String get excludedRoutes => 'Исключённые подсети';
+
+  @override
+  String excludedRoutesSummary(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count подсетей',
+      few: '$count подсети',
+      one: '$count подсеть',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get excludedRoutesInvalid =>
+      'Введите корректные диапазоны CIDR через запятую, пробел или с новой строки.';
+
+  @override
   String get tailnetInboundPorts => 'Входящие порты';
 
   @override

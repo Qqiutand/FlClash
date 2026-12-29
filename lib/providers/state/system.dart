@@ -300,7 +300,31 @@ SharedState sharedState(Ref ref) {
 }
 
 @Riverpod(keepAlive: true)
-Future<List<String>> vpnRouteAddress(Ref ref) async {
+class PhysicalSubnets extends _$PhysicalSubnets {
+  @override
+  List<String> build() {
+    final appPlugin = app;
+    if (appPlugin == null) return const [];
+    final subscription = appPlugin.physicalSubnetsChanges.listen(
+      (subnets) => state = subnets,
+    );
+    ref.onDispose(subscription.cancel);
+    appPlugin.getPhysicalSubnets().then((subnets) {
+      if (ref.mounted && subnets.isNotEmpty) state = subnets;
+    });
+    return const [];
+  }
+}
+
+@Riverpod(keepAlive: true)
+Future<List<String>> vpnRouteAddress(Ref ref) {
+  return computeVpnRouteAddress(ref, ref.watch(physicalSubnetsProvider));
+}
+
+Future<List<String>> computeVpnRouteAddress(
+  Ref ref,
+  List<String> physicalSubnets,
+) async {
   final modules = ref.watch(mitmModuleNetworkProvider.future);
   final routes = ref.watch(
     patchClashConfigProvider.select(
@@ -313,17 +337,36 @@ Future<List<String>> vpnRouteAddress(Ref ref) async {
   final bypassPrivateRoute = ref.watch(
     networkSettingProvider.select((state) => state.bypassPrivateRoute),
   );
+  final tailscale = ref.watch(tailscaleSettingProvider);
+  List<String> peerAddresses = const [];
+  if (tailscale.enable && tailscale.autoBypassPhysicalSubnet) {
+    try {
+      peerAddresses = [
+        for (final peer
+            in ref.watch(tailnetStatusProvider).asData?.value?.peers ??
+                const <MeshPeer>[])
+          if (peer.online) ...peer.addrs,
+      ];
+    } catch (_) {
+      peerAddresses = const [];
+    }
+  }
   final network = await modules;
   final edit = network.routeExcludeAddress;
   final replacement = edit?.replacement;
+  final extraExclusions = tailscale.routeExclusions(
+    bypassPrivateRoute: bypassPrivateRoute,
+    physicalSubnets: physicalSubnets,
+    tailnetPeerAddresses: peerAddresses,
+  );
+  final baseExclude =
+      replacement ?? {...routes.routeExcludeAddress, ...?edit?.values}.toList();
   return routes
       .copyWith(
         routeAddress: routes.routeAddress.isEmpty
             ? const []
             : {...routes.routeAddress, ...network.routeAddress}.toList(),
-        routeExcludeAddress:
-            replacement ??
-            {...routes.routeExcludeAddress, ...?edit?.values}.toList(),
+        routeExcludeAddress: [...baseExclude, ...extraExclusions],
       )
       .vpnRouteAddress(
         bypassPrivateRoute: replacement == null && bypassPrivateRoute,
@@ -350,6 +393,15 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   final routeAddress = ref.watch(vpnRouteAddressProvider.future);
   final modules = ref.watch(mitmModuleNetworkProvider.future);
   final tun = clashConfig.tun;
+  final tailscale = ref.watch(tailscaleSettingProvider);
+  final bypassPrivateRoute = ref.watch(
+    networkSettingProvider.select((state) => state.bypassPrivateRoute),
+  );
+  final physicalSubnets = ref.watch(physicalSubnetsProvider);
+  final proxyBypass = tailscale.proxyBypassPatterns(
+    bypassPrivateRoute: bypassPrivateRoute,
+    physicalSubnets: physicalSubnets,
+  );
   return VpnOptions(
     enable: vpnSetting.enable && !developerBuild,
     // VpnService.setHttpProxy cannot carry credentials, so an authenticated
@@ -365,9 +417,11 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     inet6Address: vpnSetting.inet6Address,
     accessControlProps: vpnSetting.accessControlProps,
     allowBypass: vpnSetting.allowBypass,
-    bypassDomain:
-        (await modules).bypassDomain?.applyTo(networkSetting.bypassDomain) ??
-        networkSetting.bypassDomain,
+    bypassDomain: <String>{
+      ...(await modules).bypassDomain?.applyTo(networkSetting.bypassDomain) ??
+          networkSetting.bypassDomain,
+      ...proxyBypass,
+    }.toList(),
     routeAddress: await routeAddress,
     mtu: tun.mtu,
     congestionController: tun.congestionController,

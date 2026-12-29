@@ -41,6 +41,22 @@ class App extends AppIconSource {
 
   Stream<NetworkState> get networkChanges => _networkChanges.stream;
 
+  final _physicalSubnetsChanges = StreamController<List<String>>.broadcast();
+
+  Stream<List<String>> get physicalSubnetsChanges =>
+      _physicalSubnetsChanges.stream;
+
+  Future<List<String>> getPhysicalSubnets() async {
+    try {
+      final result = await methodChannel.invokeListMethod<String>(
+        'getPhysicalSubnets',
+      );
+      return result ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   App._internal() {
     methodChannel = const MethodChannel('$packageName/app');
     methodChannel.setMethodCallHandler((call) async {
@@ -61,6 +77,13 @@ class App extends AppIconSource {
               vpn: state['vpn'] as bool,
             ),
           );
+        case 'physicalSubnetsChanged':
+          if (call.arguments case final List subnets) {
+            _physicalSubnetsChanges.add([
+              for (final subnet in subnets)
+                if (subnet is String) subnet,
+            ]);
+          }
         default:
           throw MissingPluginException();
       }

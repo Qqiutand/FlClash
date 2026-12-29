@@ -185,6 +185,45 @@ List<_Range> _subtract(List<_Range> included, List<_Range> excluded) {
   return result;
 }
 
+/// Canonical network prefix of [cidr], or null when it fails [isCidr].
+String? normalizeCidr(String cidr) {
+  if (!isCidr(cidr)) return null;
+  final parsed = _parse(cidr);
+  if (parsed == null) return null;
+  final prefixLength = cidr.split('/')[1].trim();
+  final prefix = int.parse(prefixLength);
+  return '${_format(parsed.bits, parsed.range.start)}/$prefix';
+}
+
+List<String>? parseCidrs(String input) {
+  final result = <String>{};
+  for (final token in input.split(RegExp(r'[\s,，、]+'))) {
+    if (token.isEmpty) continue;
+    final normalized = normalizeCidr(token);
+    if (normalized == null) return null;
+    result.add(normalized);
+  }
+  return result.toList();
+}
+
+bool cidrContainsAddress(String cidr, String address) {
+  final subnet = _parse(cidr);
+  final ip = InternetAddress.tryParse(address);
+  if (subnet == null || ip == null) return false;
+  if (subnet.bits != ip.rawAddress.length * 8) return false;
+  final number = _number(ip.rawAddress);
+  return number >= subnet.range.start && number <= subnet.range.end;
+}
+
+bool cidrCoversCidr(String outer, String inner) {
+  final outerSubnet = _parse(outer);
+  final innerSubnet = _parse(inner);
+  if (outerSubnet == null || innerSubnet == null) return false;
+  if (outerSubnet.bits != innerSubnet.bits) return false;
+  return outerSubnet.range.start <= innerSubnet.range.start &&
+      outerSubnet.range.end >= innerSubnet.range.end;
+}
+
 Iterable<String> _toCidrs(int bits, _Range range) sync* {
   var start = range.start;
   while (start <= range.end) {

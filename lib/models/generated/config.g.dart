@@ -600,6 +600,12 @@ _Tailscale _$TailscaleFromJson(Map<String, dynamic> json) => _Tailscale(
   inbound: json['inbound'] == null
       ? const TailscaleInbound()
       : TailscaleInbound.fromJson(json['inbound'] as Map<String, dynamic>),
+  autoBypassPhysicalSubnet: json['autoBypassPhysicalSubnet'] as bool? ?? true,
+  excludedRoutes:
+      (json['excludedRoutes'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
 );
 
 Map<String, dynamic> _$TailscaleToJson(_Tailscale instance) =>
@@ -613,6 +619,8 @@ Map<String, dynamic> _$TailscaleToJson(_Tailscale instance) =>
       'exitNode': instance.exitNode,
       'exitNodeAllowLanAccess': instance.exitNodeAllowLanAccess,
       'inbound': instance.inbound,
+      'autoBypassPhysicalSubnet': instance.autoBypassPhysicalSubnet,
+      'excludedRoutes': instance.excludedRoutes,
     };
 
 _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(

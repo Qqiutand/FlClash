@@ -9081,6 +9081,42 @@ abstract class AppLocalizations {
   /// **'Routing'**
   String get tailnetRouting;
 
+  /// No description provided for @autoBypassPhysicalSubnet.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-bypass conflicting local subnets'**
+  String get autoBypassPhysicalSubnet;
+
+  /// No description provided for @autoBypassPhysicalSubnetNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps directly connected networks (such as CGNAT Wi-Fi in 100.64.0.0/10) outside the VPN routes when Tailscale or private-route bypass is on.'**
+  String get autoBypassPhysicalSubnetNote;
+
+  /// No description provided for @autoBypassPhysicalSubnetActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently bypassed: {subnets}'**
+  String autoBypassPhysicalSubnetActive(Object subnets);
+
+  /// No description provided for @excludedRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded subnets'**
+  String get excludedRoutes;
+
+  /// No description provided for @excludedRoutesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} subnet} other{{count} subnets}}'**
+  String excludedRoutesSummary(num count);
+
+  /// No description provided for @excludedRoutesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter valid CIDR ranges separated by commas, spaces, or new lines.'**
+  String get excludedRoutesInvalid;
+
   /// No description provided for @tailnetInboundPorts.
   ///
   /// In en, this message translates to:

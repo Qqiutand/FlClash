@@ -408,10 +408,38 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private fun liveRuntime() = runtime?.takeIf { it.satisfiedBy != null && runner.holds(it.run) }
 
 
-    fun applySharedState(state: SharedState) = synchronized(sharedStateLock) {
-        synced = state
-        sharedState = state
-        publishSharedState()
+    fun applySharedState(state: SharedState) {
+        var previousOptions: VpnOptions? = null
+        synchronized(sharedStateLock) {
+            previousOptions = synced?.vpnOptions
+            synced = state
+            sharedState = state
+            publishSharedState()
+        }
+        val before = previousOptions ?: return
+        val next = state.vpnOptions ?: return
+        if (!hotUpdatableDiffersOnly(before, next)) return
+        val candidate = runtime ?: return
+        if (runner.holds(candidate.run) == false) return
+        if (candidate.options.routeAddress == next.routeAddress &&
+            candidate.options.bypassDomain == next.bypassDomain
+        ) {
+            return
+        }
+        host.scope.launch {
+            val applied = runner.updateOptions(candidate.run, next)
+            synchronized(runLock) {
+                if (applied && runner.holds(candidate.run) && runtime?.run == candidate.run) {
+                    runtime = runtime?.copy(options = next)
+                    publish()
+                }
+            }
+        }
+    }
+
+    internal fun hotUpdatableDiffersOnly(before: VpnOptions, next: VpnOptions): Boolean {
+        if (before == next) return false
+        return before.copy(routeAddress = next.routeAddress, bypassDomain = next.bypassDomain) == next
     }
 
     // The preferences are saved a second after a sync, so a sync wins over them.
